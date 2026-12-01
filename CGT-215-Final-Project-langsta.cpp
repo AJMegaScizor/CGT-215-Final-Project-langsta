@@ -87,6 +87,8 @@ int main()
     int chargeTime = 0;
     bool chargedShot = false;
 
+   
+
     float shotX = 0;
     //PhysicsRectangle top;
     //top.setSize(Vector2f(800, 10));
@@ -115,7 +117,7 @@ int main()
     LoadTex(alienTex2, "images/alien2.png");
     LoadTex(alienTex3, "images/alien3.png");
 
-
+// Sets the alien r
     for (int row = 0; row < 5; row++) {
         for (int col = 0; col < 11; col++)
         {
@@ -211,63 +213,36 @@ int main()
                     }
                     else
                     {
-                        Vector2f impactPos =
-                            alien.getCenter();
+                        Vector2f impactPos = alien.getCenter();
 
-                        for (Alien& alien : aliens)
+                        vector<Alien*> aliensToRemove;
+
+                        for (Alien& aoeAlien : aliens)
                         {
-                            if (drawingArrow &&
-                                alien.getGlobalBounds().intersects(
-                                    arrow.getGlobalBounds()))
+                            float dx =
+                                aoeAlien.getCenter().x -
+                                impactPos.x;
+
+                            float dy =
+                                aoeAlien.getCenter().y -
+                                impactPos.y;
+
+                            float distance =
+                                sqrt(dx * dx + dy * dy);
+
+                            if (distance <= 70)
                             {
-                                if (!chargedShot)
-                                {
-                                    score += alien.points;
-
-                                    aliens.QueueRemove(alien);
-                                }
-                                else
-                                {
-                                    Vector2f impactPos = alien.getCenter();
-
-                                    vector<Alien*> aliensToRemove;
-
-                                    for (Alien& aoeAlien : aliens)
-                                    {
-                                        float dx =
-                                            aoeAlien.getCenter().x -
-                                            impactPos.x;
-
-                                        float dy =
-                                            aoeAlien.getCenter().y -
-                                            impactPos.y;
-
-                                        float distance =
-                                            sqrt(dx * dx + dy * dy);
-
-                                        if (distance <= 70)
-                                        {
-                                            aliensToRemove.push_back(&aoeAlien);
-                                        }
-                                    }
-
-                                    for (Alien* deadAlien : aliensToRemove)
-                                    {
-                                        score += deadAlien->points;
-
-                                        aliens.QueueRemove(*deadAlien);
-                                    }
-                                }
-                                
-                                chargedShot = false;
-                                drawingArrow = false;
-
-                                break;
+                                aliensToRemove.push_back(&aoeAlien);
                             }
                         }
 
-                    }
+                        for (Alien* deadAlien : aliensToRemove)
+                        {
+                            score += deadAlien->points;
 
+                            aliens.QueueRemove(*deadAlien);
+                        }
+                    }
                     chargedShot = false;
                     drawingArrow = false;
 
@@ -330,6 +305,21 @@ int main()
 
                     alien.setCenter(pos);
                 }
+            }
+            bool gameOver = false;
+
+            for (Alien& alien : aliens)
+            {
+                if (alien.getCenter().y >= crossBow.getCenter().y - 30)
+                {
+                    gameOver = true;
+                    break;
+                }
+            }
+            if (gameOver)
+            {
+                cout << "GAME OVER" << endl;
+                window.close();
             }
             if (Keyboard::isKeyPressed(Keyboard::Space) &&
                 !drawingArrow)
@@ -431,14 +421,6 @@ int main()
         }
     }
     window.display(); // this is needed to see the last frame
-    Text gameOverText;
-    gameOverText.setString("GAME OVER");
-    gameOverText.setFont(fnt);
-    sz = GetTextSize(gameOverText);
-    gameOverText.setPosition(400 - (sz.x / 2), 300 - (sz.y / 2));
-    window.draw(gameOverText);
-    window.display();
-    while (true);
 
 }
 
