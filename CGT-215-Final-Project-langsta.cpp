@@ -9,6 +9,7 @@
 #include <SFPhysics.h>
 #include <vector>
 #include <SFML/Audio.hpp>
+#include <cmath>
 
 using namespace std;
 using namespace sf;
@@ -202,11 +203,73 @@ int main()
                     alien.getGlobalBounds().intersects(
                         arrow.getGlobalBounds()))
                 {
-                    score += alien.points;
+                    if (!chargedShot)
+                    {
+                        score += alien.points;
 
+                        aliens.QueueRemove(alien);
+                    }
+                    else
+                    {
+                        Vector2f impactPos =
+                            alien.getCenter();
+
+                        for (Alien& alien : aliens)
+                        {
+                            if (drawingArrow &&
+                                alien.getGlobalBounds().intersects(
+                                    arrow.getGlobalBounds()))
+                            {
+                                if (!chargedShot)
+                                {
+                                    score += alien.points;
+
+                                    aliens.QueueRemove(alien);
+                                }
+                                else
+                                {
+                                    Vector2f impactPos = alien.getCenter();
+
+                                    vector<Alien*> aliensToRemove;
+
+                                    for (Alien& aoeAlien : aliens)
+                                    {
+                                        float dx =
+                                            aoeAlien.getCenter().x -
+                                            impactPos.x;
+
+                                        float dy =
+                                            aoeAlien.getCenter().y -
+                                            impactPos.y;
+
+                                        float distance =
+                                            sqrt(dx * dx + dy * dy);
+
+                                        if (distance <= 70)
+                                        {
+                                            aliensToRemove.push_back(&aoeAlien);
+                                        }
+                                    }
+
+                                    for (Alien* deadAlien : aliensToRemove)
+                                    {
+                                        score += deadAlien->points;
+
+                                        aliens.QueueRemove(*deadAlien);
+                                    }
+                                }
+                                
+                                chargedShot = false;
+                                drawingArrow = false;
+
+                                break;
+                            }
+                        }
+
+                    }
+
+                    chargedShot = false;
                     drawingArrow = false;
-
-                    aliens.QueueRemove(alien);
 
                     break;
                 }
@@ -268,11 +331,9 @@ int main()
                     alien.setCenter(pos);
                 }
             }
-            alienSpeed = 0.05f;;
             if (Keyboard::isKeyPressed(Keyboard::Space) &&
-                    !drawingArrow)
+                !drawingArrow)
             {
-
                 Vector2f pos = crossBow.getCenter();
 
                 pos.y -= 30;
@@ -283,11 +344,27 @@ int main()
 
                 drawingArrow = true;
 
-                chargedShot = (chargeTime >= 2000); // 2 seconds
+                // Stage 3
+                chargedShot = (chargeTime >= 2000);
 
-                chargingShot = false;
+
+                cout << "Charged Shot = "
+                    << chargedShot
+                    << endl;
+
                 chargeTime = 0;
             }
+            // Testing Charge Shot
+            if (Keyboard::isKeyPressed(Keyboard::LShift))
+            {
+                chargingShot = true;
+                chargeTime += deltaMS;
+            }
+            else
+            {
+                chargingShot = false;
+            }
+
 
             if (chargingShot)
             {
@@ -303,12 +380,10 @@ int main()
 
                 window.draw(chargeText);
             }
+
             window.clear();
             if (drawingArrow) {
                 window.draw(arrow);
-                cout << "Arrow X: "
-                    << arrow.getCenter().x
-                    << endl;
             }
             if (drawingArrow)
             {
@@ -324,8 +399,23 @@ int main()
                     drawingArrow = false;
                 }
             }
+            if (chargingShot)
+            {
+                Text chargeText;
 
+                chargeText.setFont(fnt);
+
+                if (chargeTime < 2000)
+                    chargeText.setString("Charging...");
+                else
+                    chargeText.setString("CHARGED!");
+
+                chargeText.setPosition(300, 550);
+
+                window.draw(chargeText);
+            }
             aliens.DoRemovals();
+            
             for (Alien& alien : aliens) {
                 window.draw(alien);
             }
