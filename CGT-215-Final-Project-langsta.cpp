@@ -47,7 +47,6 @@ public:
 };
 int main()
 {
-
     RenderWindow window(VideoMode(800, 600), "Balloon Buster");
     World world(Vector2f(0, 0));
     int score(0);
@@ -179,7 +178,10 @@ int main()
 
             lastTime = currentTime;
             //world.UpdatePhysics(deltaMS);
-            MoveCrossbow(crossBow, deltaMS);
+            if (!chargingShot)
+            {
+                MoveCrossbow(crossBow, deltaMS);
+            }
             if (drawingArrow)
             {
                 Vector2f arrowPos = arrow.getCenter();
@@ -268,8 +270,9 @@ int main()
             }
             alienSpeed = 0.05f;;
             if (Keyboard::isKeyPressed(Keyboard::Space) &&
-                !drawingArrow)
+                    !drawingArrow)
             {
+
                 Vector2f pos = crossBow.getCenter();
 
                 pos.y -= 30;
@@ -279,8 +282,27 @@ int main()
                 arrow.setCenter(pos);
 
                 drawingArrow = true;
+
+                chargedShot = (chargeTime >= 2000); // 2 seconds
+
+                chargingShot = false;
+                chargeTime = 0;
             }
 
+            if (chargingShot)
+            {
+                Text chargeText;
+
+                chargeText.setFont(fnt);
+
+                chargeText.setString(
+                    "Charging: " +
+                    to_string(chargeTime / 1000.0f));
+
+                chargeText.setPosition(300, 550);
+
+                window.draw(chargeText);
+            }
             window.clear();
             if (drawingArrow) {
                 window.draw(arrow);
