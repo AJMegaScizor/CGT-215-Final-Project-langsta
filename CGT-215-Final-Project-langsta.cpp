@@ -10,6 +10,7 @@
 #include <vector>
 #include <SFML/Audio.hpp>
 #include <cmath>
+#include <ctime>
 
 using namespace std;
 using namespace sf;
@@ -49,11 +50,14 @@ public:
 int main()
 {
     RenderWindow window(VideoMode(800, 600), "Balloon Buster");
+    srand(time(nullptr));
     World world(Vector2f(0, 0));
     int score(0);
     float alienDirection = 1.0f;
     float alienSpeed = 0.05f;
-    
+    bool gameOver = false;
+
+    int lives = 3;
     SoundBuffer popBuffer;
     if (!popBuffer.loadFromFile("balloonpop.ogg")) {
         cout << "coul not load balloonpop.ogg" << endl;
@@ -86,7 +90,18 @@ int main()
     bool chargingShot = false;
     int chargeTime = 0;
     bool chargedShot = false;
+    PhysicsSprite alienBullet;
+    Texture alienBulletTex;
 
+    LoadTex(alienBulletTex, "images/alien2.png"); // temporary image
+
+    alienBullet.setTexture(alienBulletTex);
+
+    alienBullet.setCenter(Vector2f(400, 100));
+
+    bool alienBulletActive = false;
+
+    int alienShootTimer = 0;
    
 
     float shotX = 0;
@@ -180,6 +195,8 @@ int main()
         if (deltaMS > 9) {
 
             lastTime = currentTime;
+
+            alienShootTimer += deltaMS;
             //world.UpdatePhysics(deltaMS);
             if (!chargingShot)
             {
@@ -199,6 +216,51 @@ int main()
                     drawingArrow = false;
                 }
             }
+
+            Vector2f bulletPos = alienBullet.getCenter();
+
+            bulletPos.y += 0.3f * deltaMS;
+
+            alienBullet.setCenter(bulletPos);
+
+            if (alienShootTimer > 2000)
+            {
+                alienShootTimer = 0;
+
+                int aliensRemaining = 0;
+
+                for (Alien& alien : aliens)
+                {
+                    aliensRemaining++;
+                }
+
+                if (aliensRemaining > 0)
+                {
+                    int randomAlien =
+                        rand() % aliensRemaining;
+
+                    int currentIndex = 0;
+
+                    for (Alien& alien : aliens)
+                    {
+                        if (currentIndex == randomAlien)
+                        {
+                            alienBullet.setCenter(
+                                alien.getCenter());
+
+                            break;
+                        }
+
+                        currentIndex++;
+                    }
+                }
+            }
+
+            if (bulletPos.y > 600)
+            {
+                alienBullet.setCenter(Vector2f(-100, -100));
+            }
+
             for (Alien& alien : aliens)
             {
                 if (drawingArrow &&
@@ -306,7 +368,6 @@ int main()
                     alien.setCenter(pos);
                 }
             }
-            bool gameOver = false;
 
             for (Alien& alien : aliens)
             {
@@ -321,6 +382,13 @@ int main()
                 cout << "GAME OVER" << endl;
                 window.close();
             }
+
+            if (lives <= 0)
+            {
+                cout << "GAME OVER" << endl;
+                window.close();
+            }
+
             if (Keyboard::isKeyPressed(Keyboard::Space) &&
                 !drawingArrow)
             {
@@ -356,25 +424,15 @@ int main()
             }
 
 
-            if (chargingShot)
-            {
-                Text chargeText;
 
-                chargeText.setFont(fnt);
-
-                chargeText.setString(
-                    "Charging: " +
-                    to_string(chargeTime / 1000.0f));
-
-                chargeText.setPosition(300, 550);
-
-                window.draw(chargeText);
-            }
 
             window.clear();
             if (drawingArrow) {
                 window.draw(arrow);
             }
+
+            window.draw(alienBullet);
+
             if (drawingArrow)
             {
                 if (arrow.getCenter().y < 0)
@@ -382,6 +440,19 @@ int main()
                     drawingArrow = false;
                 }
             }
+
+            if (alienBullet.getGlobalBounds().intersects(
+                crossBow.getGlobalBounds()))
+            {
+                lives--;
+
+                cout << "Lives Remaining: "
+                    << lives
+                    << endl;
+
+                alienBullet.setCenter(Vector2f(400, 100));
+            }
+
             if (drawingArrow)
             {
                 if (arrow.getCenter().y > 580)
@@ -414,6 +485,18 @@ int main()
             scoreText.setString(to_string(score));
             scoreText.setFont(fnt);
             window.draw(scoreText);
+
+            Text livesText;
+
+            livesText.setFont(fnt);
+
+            livesText.setString(
+                "Lives: " + to_string(lives));
+
+            livesText.setPosition(700, 0);
+
+            window.draw(livesText);
+
             //world.VisualizeAllBounds(window);
 
             window.display();
