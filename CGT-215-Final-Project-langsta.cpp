@@ -40,13 +40,20 @@ Vector2f GetTextSize(Text text) {
     return Vector2f(r.width, r.height);
 }
 
+class Alien : public PhysicsSprite {
+public:
+    int points;
+
+};
 int main()
 {
+
     RenderWindow window(VideoMode(800, 600), "Balloon Buster");
     World world(Vector2f(0, 0));
     int score(0);
-    int arrows(1);
-
+    float alienDirection = 1.0f;
+    float alienSpeed = 0.05f;
+    
     SoundBuffer popBuffer;
     if (!popBuffer.loadFromFile("balloonpop.ogg")) {
         cout << "coul not load balloonpop.ogg" << endl;
@@ -62,11 +69,7 @@ int main()
     }
     music.play();
     // Creates Alien class
-    class Alien : public PhysicsSprite {
-    public:
-        int points;
 
-    };
     PhysicsSprite& crossBow = *new PhysicsSprite();
     Texture cbowTex;
     LoadTex(cbowTex, "images/crossbow.png");
@@ -80,56 +83,75 @@ int main()
     LoadTex(arrowTex, "images/arrow.png");
     arrow.setTexture(arrowTex);
     bool drawingArrow(false);
+    bool chargingShot = false;
+    int chargeTime = 0;
+    bool chargedShot = false;
 
-    PhysicsRectangle top;
-    top.setSize(Vector2f(800, 10));
-    top.setCenter(Vector2f(400, 5));
-    top.setStatic(true);
-    world.AddPhysicsBody(top);
+    float shotX = 0;
+    //PhysicsRectangle top;
+    //top.setSize(Vector2f(800, 10));
+    //top.setCenter(Vector2f(400, 5));
+    //top.setStatic(true);
+    //world.AddPhysicsBody(top);
 
-    PhysicsRectangle left;
-    left.setSize(Vector2f(10, 600));
-    left.setCenter(Vector2f(5, 300));
-    left.setStatic(true);
-    world.AddPhysicsBody(left);
+    //PhysicsRectangle left;
+    //left.setSize(Vector2f(10, 600));
+    //left.setCenter(Vector2f(5, 300));
+    //left.setStatic(true);
+    //world.AddPhysicsBody(left);
 
-    PhysicsRectangle right;
-    right.setSize(Vector2f(10, 600));
-    right.setCenter(Vector2f(795, 300));
-    right.setStatic(true);
-    world.AddPhysicsBody(right);
+    //PhysicsRectangle right;
+    //right.setSize(Vector2f(10, 600));
+    //right.setCenter(Vector2f(795, 300));
+    //right.setStatic(true);
+    //world.AddPhysicsBody(right);
 
-    PhysicsShapeList<
-    Texture redTex;
-    LoadTex(redTex, "images/red_balloon.png");
-    PhysicsShapeList<PhysicsSprite> balloons;
-    for (int i(0); i < 6; i++) {
-        PhysicsSprite& balloon = balloons.Create();
-        balloon.setTexture(redTex);
-        int x = 50 + ((700 / 5) * i);
-        Vector2f sz = balloon.getSize();
-        balloon.setCenter(Vector2f(x, 20 + (sz.y / 2)));
-        balloon.setVelocity(Vector2f(0.25, 0));
-        world.AddPhysicsBody(balloon);
-        balloon.onCollision =
-            [&drawingArrow, &world, &arrow, &balloon, &balloons, &score, &popSound]
-            (PhysicsBodyCollisionResult result) {
-            if (result.object2 == arrow) {
-                popSound.play();
-                drawingArrow = false;
-                world.RemovePhysicsBody(arrow);
-                world.RemovePhysicsBody(balloon);
-                balloons.QueueRemove(balloon);
-                score += 10;
+    PhysicsShapeList<Alien> aliens;
+// Textures for Row 1 (Tex1) Row 2 & 3 (Tex2) and Row 4 & 5 (Tex3)
+    Texture alienTex1;
+    Texture alienTex2;
+    Texture alienTex3;
+    LoadTex(alienTex1, "images/alien1.png");
+    LoadTex(alienTex2, "images/alien2.png");
+    LoadTex(alienTex3, "images/alien3.png");
+
+
+    for (int row = 0; row < 5; row++) {
+        for (int col = 0; col < 11; col++)
+        {
+            Alien& alien = aliens.Create();
+
+            float x = 80 + col * 45;
+            float y = 80 + row * 40;
+
+            alien.setCenter(Vector2f(x, y));
+
+            if (row == 0)
+            {
+                alien.setTexture(alienTex1);
+                alien.points = 30;
             }
-            };
+            else if (row <= 2)
+            {
+                alien.setTexture(alienTex2);
+                alien.points = 20;
+            }
+            else
+            {
+                alien.setTexture(alienTex3);
+                alien.points = 10;
+            }
+            // world.AddPhysicsBody(alien);
+
+           
+        }
+
     }
 
-    top.onCollision = [&drawingArrow, &world, &arrow]
-    (PhysicsBodyCollisionResult result) {
-        drawingArrow = false;
-        world.RemovePhysicsBody(arrow);
-        };
+
+
+
+   
 
     Font fnt;
     if (!fnt.loadFromFile("arial.ttf")) {
@@ -140,42 +162,156 @@ int main()
     Time lastTime(clock.getElapsedTime());
     Time currentTime(lastTime);
 
-    while ((arrows > 0) || drawingArrow) {
+    while (window.isOpen()) {
+        Event event;
+
+        while (window.pollEvent(event))
+        {
+            if (event.type == Event::Closed)
+            {
+                window.close();
+            }
+        }
         currentTime = clock.getElapsedTime();
         Time deltaTime = currentTime - lastTime;
         long deltaMS = deltaTime.asMilliseconds();
         if (deltaMS > 9) {
-            lastTime = currentTime;
-            world.UpdatePhysics(deltaMS);
-            MoveCrossbow(crossBow, deltaMS);
-            if (Keyboard::isKeyPressed(Keyboard::Space) &&
-                !drawingArrow) {
-                drawingArrow = true;
-                arrows = arrows - 1;
-                arrow.setCenter(crossBow.getCenter());
-                arrow.setVelocity(Vector2f(0, -1));
-                world.AddPhysicsBody(arrow);
 
+            lastTime = currentTime;
+            //world.UpdatePhysics(deltaMS);
+            MoveCrossbow(crossBow, deltaMS);
+            if (drawingArrow)
+            {
+                Vector2f arrowPos = arrow.getCenter();
+
+                arrowPos.x = shotX;
+                arrowPos.y -= 0.6f * deltaMS;
+
+                arrow.setCenter(arrowPos);
+
+                if (arrowPos.y < 0)
+                {
+                    drawingArrow = false;
+                }
+            }
+            for (Alien& alien : aliens)
+            {
+                if (drawingArrow &&
+                    alien.getGlobalBounds().intersects(
+                        arrow.getGlobalBounds()))
+                {
+                    score += alien.points;
+
+                    drawingArrow = false;
+
+                    aliens.QueueRemove(alien);
+
+                    break;
+                }
+            }
+            // Changes the speed of the Aliens movement related to how many are left like the original game
+            int aliensRemaining = 0;
+
+            for (Alien& alien : aliens)
+            {
+                aliensRemaining++;
+            }
+
+            if (aliensRemaining > 40)
+                alienSpeed = 0.05f;
+            else if (aliensRemaining > 25)
+                alienSpeed = 0.08f;
+            else if (aliensRemaining > 10)
+                alienSpeed = 0.12f;
+            else if (aliensRemaining > 3)
+                alienSpeed = 0.20f;
+            else
+                alienSpeed = 0.35f;
+            bool hitEdge = false;
+            float minX = 10000;
+            float maxX = 0;
+
+            for (Alien& alien : aliens)
+            {
+                Vector2f pos = alien.getCenter();
+
+                pos.x += alienDirection * alienSpeed * deltaMS;
+
+                alien.setCenter(pos);
+
+                if (pos.x < minX)
+                    minX = pos.x;
+
+                if (pos.x > maxX)
+                    maxX = pos.x;
+            }
+
+            if (maxX >= 700 || minX <= 100)
+            {
+                hitEdge = true;
+            }
+
+            if (hitEdge)
+            {
+                alienDirection *= -1;
+
+                for (Alien& alien : aliens)
+                {
+                    Vector2f pos = alien.getCenter();
+
+                    pos.y += 20;
+
+                    pos.x += alienDirection * 15;
+
+                    alien.setCenter(pos);
+                }
+            }
+            alienSpeed = 0.05f;;
+            if (Keyboard::isKeyPressed(Keyboard::Space) &&
+                !drawingArrow)
+            {
+                Vector2f pos = crossBow.getCenter();
+
+                pos.y -= 30;
+
+                shotX = pos.x;
+
+                arrow.setCenter(pos);
+
+                drawingArrow = true;
             }
 
             window.clear();
             if (drawingArrow) {
                 window.draw(arrow);
+                cout << "Arrow X: "
+                    << arrow.getCenter().x
+                    << endl;
             }
-            balloons.DoRemovals();
-            for (PhysicsShape& balloon : balloons) {
-                window.draw((PhysicsSprite&)balloon);
+            if (drawingArrow)
+            {
+                if (arrow.getCenter().y < 0)
+                {
+                    drawingArrow = false;
+                }
+            }
+            if (drawingArrow)
+            {
+                if (arrow.getCenter().y > 580)
+                {
+                    drawingArrow = false;
+                }
+            }
+
+            aliens.DoRemovals();
+            for (Alien& alien : aliens) {
+                window.draw(alien);
             }
             window.draw(crossBow);
             Text scoreText;
             scoreText.setString(to_string(score));
             scoreText.setFont(fnt);
             window.draw(scoreText);
-            Text arrowCountText;
-            arrowCountText.setString(to_string(arrows));
-            arrowCountText.setFont(fnt);
-            arrowCountText.setPosition(Vector2f(790 - GetTextSize(arrowCountText).x, 0));
-            window.draw(arrowCountText);
             //world.VisualizeAllBounds(window);
 
             window.display();
