@@ -47,8 +47,123 @@ public:
     int points;
 
 };
+
+class Shield
+{
+public:
+
+    Image image;
+
+    Texture texture;
+
+    Sprite sprite;
+
+    bool alive = true;
+};
+
+enum ShotType
+{
+    Rolling,
+    Plunger,
+    Squiggly
+};
+
+void DamageShield(
+    Shield& shield,
+    int hitX,
+    int hitY,
+    int radius)
+
+{
+    for (int x = -radius;
+        x <= radius;
+        x++)
+    {
+        for (int y = -radius;
+            y <= radius;
+            y++)
+        {
+            if (x * x + y * y <=
+                radius * radius)
+            {
+                int px = hitX + x;
+                int py = hitY + y;
+
+                if (px >= 0 &&
+                    py >= 0 &&
+                    px < (int)shield.image.getSize().x &&
+                    py < (int)shield.image.getSize().y)
+                {
+                    shield.image.setPixel(
+                        px,
+                        py,
+                        Color::Transparent);
+                }
+            }
+        }
+    }
+
+
+    
+    shield.texture.update(
+    shield.image);
+
+    //unsigned int pixelsLeft = 0;
+
+    //for (unsigned int x = 0;
+       // x < shield.image.getSize().x;
+        //x++)
+   // {
+       // for (unsigned int y = 0;
+         //   y < shield.image.getSize().y;
+         //   y++)
+       // {
+            //if (shield.image
+            //    .getPixel(x, y).a > 0)
+           // {
+           //     pixelsLeft++;
+          //  }
+       // }
+   // }
+
+    //if (pixelsLeft < 100)
+   // {
+        //shield.alive = false;
+   // }
+
+    shield.sprite.setTexture(
+        shield.texture);
+}
+
+bool IsShieldPixelSolid(
+    Shield& shield,
+    Vector2f worldPos)
+{
+    FloatRect bounds =
+        shield.sprite.getGlobalBounds();
+
+    int localX =
+        (int)(worldPos.x - bounds.left);
+
+    int localY =
+        (int)(worldPos.y - bounds.top);
+
+    if (localX < 0 ||
+        localY < 0 ||
+        localX >= (int)shield.image.getSize().x ||
+        localY >= (int)shield.image.getSize().y)
+    {
+        return false;
+    }
+
+    return shield.image
+        .getPixel(localX, localY)
+        .a > 0;
+}
+
 int main()
 {
+
     RenderWindow window(VideoMode(800, 600), "Balloon Buster");
     srand(time(nullptr));
     World world(Vector2f(0, 0));
@@ -90,19 +205,31 @@ int main()
     bool chargingShot = false;
     int chargeTime = 0;
     bool chargedShot = false;
-    PhysicsSprite alienBullet;
-    Texture alienBulletTex;
+    PhysicsSprite alienBullet1;
+    PhysicsSprite alienBullet2;
+    PhysicsSprite alienBullet3;
+    bool bullet1Active = false;
+    bool bullet2Active = false;
+    bool bullet3Active = false;
 
-    LoadTex(alienBulletTex, "images/alien2.png"); // temporary image
+    ShotType bullet1Type = Rolling;
+    ShotType bullet2Type = Rolling;
+    ShotType bullet3Type = Rolling;
+    Texture rollingTex;
+    Texture plungerTex;
+    Texture squiggleTex;
 
-    alienBullet.setTexture(alienBulletTex);
+    LoadTex(rollingTex, "images/rolling.png");
+    LoadTex(plungerTex, "images/plunger.png");
+    LoadTex(squiggleTex, "images/squiggle.png");
 
-    alienBullet.setCenter(Vector2f(400, 100));
-
-    bool alienBulletActive = false;
+    alienBullet1.setCenter(Vector2f(-100, -100));
+    alienBullet2.setCenter(Vector2f(-100, -100));
+    alienBullet3.setCenter(Vector2f(-100, -100));
 
     int alienShootTimer = 0;
-   
+
+    float squiggleTimer = 0;
 
     float shotX = 0;
     //PhysicsRectangle top;
@@ -124,6 +251,9 @@ int main()
     //world.AddPhysicsBody(right);
 
     PhysicsShapeList<Alien> aliens;
+
+    vector<Shield> shields(4);
+
 // Textures for Row 1 (Tex1) Row 2 & 3 (Tex2) and Row 4 & 5 (Tex3)
     Texture alienTex1;
     Texture alienTex2;
@@ -131,6 +261,26 @@ int main()
     LoadTex(alienTex1, "images/alien1.png");
     LoadTex(alienTex2, "images/alien2.png");
     LoadTex(alienTex3, "images/alien3.png");
+
+    for (int i = 0; i < 4; i++)
+    {
+        shields[i].image.loadFromFile(
+            "images/shield.png");
+
+        shields[i].texture.loadFromImage(
+            shields[i].image);
+        cout
+            << shields[i].image.getSize().x
+            << " x "
+            << shields[i].image.getSize().y
+            << endl;
+        shields[i].sprite.setTexture(
+            shields[i].texture);
+
+        shields[i].sprite.setPosition(
+            100 + i * 175,
+            450);
+    }
 
 // Sets the alien r
     for (int row = 0; row < 5; row++) {
@@ -217,13 +367,324 @@ int main()
                 }
             }
 
-            Vector2f bulletPos = alienBullet.getCenter();
+            for (Shield& shield : shields)
+            {
+                if (drawingArrow &&
+                    shield.sprite.getGlobalBounds()
+                    .intersects(
+                        arrow.getGlobalBounds()) &&
+                    IsShieldPixelSolid(
+                        shield,
+                        arrow.getCenter()))
+                {
+                    cout << "Shield hit!" << endl;
+                    FloatRect shieldBounds =
+                        shield.sprite.getGlobalBounds();
 
-            bulletPos.y += 0.3f * deltaMS;
+                    int localX =
+                        (int)(arrow.getCenter().x -
+                            shieldBounds.left);
 
-            alienBullet.setCenter(bulletPos);
+                    int localY =
+                        (int)(arrow.getCenter().y -
+                            shieldBounds.top);
 
-            if (alienShootTimer > 2000)
+                    DamageShield(
+                        shield,
+                        localX,
+                        localY,
+                        30);
+
+                    drawingArrow = false;
+                }
+            }
+
+            if (drawingArrow &&
+                bullet1Active &&
+                arrow.getGlobalBounds().intersects(
+                    alienBullet1.getGlobalBounds()))
+            {
+                drawingArrow = false;
+
+                bullet1Active = false;
+
+                alienBullet1.setCenter(
+                    Vector2f(-100, -100));
+            }
+
+            if (drawingArrow &&
+                bullet2Active &&
+                arrow.getGlobalBounds().intersects(
+                    alienBullet2.getGlobalBounds()))
+            {
+                drawingArrow = false;
+
+                bullet2Active = false;
+
+                alienBullet2.setCenter(
+                    Vector2f(-100, -100));
+            }
+
+            if (drawingArrow &&
+                bullet3Active &&
+                arrow.getGlobalBounds().intersects(
+                    alienBullet3.getGlobalBounds()))
+            {
+                drawingArrow = false;
+
+                bullet3Active = false;
+
+                alienBullet3.setCenter(
+                    Vector2f(-100, -100));
+            }
+           
+
+            // Bullet 1
+
+            if (bullet1Active)
+            {
+                Vector2f bulletPos =
+                    alienBullet1.getCenter();
+
+                if (bullet1Type == Rolling)
+                {
+                    alienBullet1.setTexture(
+                        rollingTex);
+
+                    bulletPos.y +=
+                        0.30f * deltaMS;
+                }
+                else if (bullet1Type == Plunger)
+                {
+                    alienBullet1.setTexture(
+                        plungerTex);
+
+                    bulletPos.y +=
+                        0.50f * deltaMS;
+                }
+                else
+                {
+                    alienBullet1.setTexture(
+                        squiggleTex);
+
+                    bulletPos.y +=
+                        0.25f * deltaMS;
+                }
+
+                alienBullet1.setCenter(
+                    bulletPos);
+
+                for (Shield& shield : shields)
+                {
+                    if (drawingArrow &&
+                        shield.sprite.getGlobalBounds()
+                        .intersects(
+                            arrow.getGlobalBounds()) &&
+                        IsShieldPixelSolid(
+                            shield,
+                            arrow.getCenter()))
+                    {
+                    {
+                        FloatRect shieldBounds =
+                            shield.sprite.getGlobalBounds();
+
+                        int localX =
+                            (int)(alienBullet1.getCenter().x -
+                                shieldBounds.left);
+
+                        int localY =
+                            (int)(alienBullet1.getCenter().y -
+                                shieldBounds.top);
+
+                        DamageShield(
+                            shield,
+                            localX,
+                            localY,
+                            20);
+
+                        bullet1Active = false;
+
+                        alienBullet1.setCenter(
+                            Vector2f(-100, -100));
+                    }
+                }
+
+
+
+                if (bulletPos.y > 600)
+                {
+                    bullet1Active = false;
+
+                    alienBullet1.setCenter(
+                        Vector2f(-100, -100));
+                }
+            }
+
+            // Bullet 2
+
+            if (bullet2Active)
+            {
+                Vector2f bulletPos =
+                    alienBullet2.getCenter();
+
+                if (bullet2Type == Rolling)
+                {
+                    alienBullet2.setTexture(
+                        rollingTex);
+
+                    bulletPos.y +=
+                        0.30f * deltaMS;
+                }
+                else if (bullet2Type == Plunger)
+                {
+                    alienBullet2.setTexture(
+                        plungerTex);
+
+                    bulletPos.y +=
+                        0.50f * deltaMS;
+                }
+                else
+                {
+                    alienBullet2.setTexture(
+                        squiggleTex);
+
+                    bulletPos.y +=
+                        0.25f * deltaMS;
+                }
+
+                alienBullet2.setCenter(
+                    bulletPos);
+
+                if (bulletPos.y > 600)
+                {
+                    bullet2Active = false;
+
+                    alienBullet2.setCenter(
+                        Vector2f(-100, -100));
+                }
+            }
+
+            for (Shield& shield : shields)
+            {
+                if (bullet2Active &&
+                    shield.sprite
+                    .getGlobalBounds()
+                    .intersects(
+                        alienBullet2
+                        .getGlobalBounds()) &&
+                    IsShieldPixelSolid(
+                        shield,
+                        alienBullet2.getCenter()))
+                {
+                    FloatRect shieldBounds =
+                        shield.sprite.getGlobalBounds();
+
+                    int localX =
+                        (int)(alienBullet2.getCenter().x -
+                            shieldBounds.left);
+
+                    int localY =
+                        (int)(alienBullet2.getCenter().y -
+                            shieldBounds.top);
+
+                    DamageShield(
+                        shield,
+                        localX,
+                        localY,
+                        20);
+
+
+
+                    bullet1Active = false;
+
+                    alienBullet2.setCenter(
+                        Vector2f(-100, -100));
+                }
+            }
+            // Bullet 3
+
+            if (bullet3Active)
+            {
+                Vector2f bulletPos =
+                    alienBullet3.getCenter();
+
+                if (bullet3Type == Rolling)
+                {
+                    alienBullet3.setTexture(
+                        rollingTex);
+
+                    bulletPos.y +=
+                        0.30f * deltaMS;
+                }
+                else if (bullet3Type == Plunger)
+                {
+                    alienBullet3.setTexture(
+                        plungerTex);
+
+                    bulletPos.y +=
+                        0.50f * deltaMS;
+                }
+                else
+                {
+                    alienBullet3.setTexture(
+                        squiggleTex);
+
+                    bulletPos.y +=
+                        0.25f * deltaMS;
+                }
+
+                alienBullet3.setCenter(
+                    bulletPos);
+
+                if (bulletPos.y > 600)
+                {
+                    bullet3Active = false;
+
+                    alienBullet3.setCenter(
+                        Vector2f(-100, -100));
+                }
+            }
+
+            for (Shield& shield : shields)
+            {
+                if (bullet3Active &&
+                    shield.sprite
+                    .getGlobalBounds()
+                    .intersects(
+                        alienBullet3
+                        .getGlobalBounds()) &&
+                    IsShieldPixelSolid(
+                        shield,
+                        alienBullet3.getCenter()))
+                {
+                    FloatRect shieldBounds =
+                        shield.sprite.getGlobalBounds();
+
+                    int localX =
+                        (int)(alienBullet3.getCenter().x -
+                            shieldBounds.left);
+
+                    int localY =
+                        (int)(alienBullet3.getCenter().y -
+                            shieldBounds.top);
+
+                    DamageShield(
+                        shield,
+                        localX,
+                        localY,
+                        14);
+
+
+
+                    bullet3Active = false;
+
+                    alienBullet3.setCenter(
+                        Vector2f(-100, -100));
+                }
+            }
+
+
+            if (alienShootTimer > 750)
             {
                 alienShootTimer = 0;
 
@@ -245,8 +706,39 @@ int main()
                     {
                         if (currentIndex == randomAlien)
                         {
-                            alienBullet.setCenter(
-                                alien.getCenter());
+                            if (!bullet1Active)
+                            {
+                                alienBullet1.setCenter(
+                                    alien.getCenter());
+
+                                bullet1Type =
+                                    static_cast<ShotType>(
+                                        rand() % 3);
+
+                                bullet1Active = true;
+                            }
+                            else if (!bullet2Active)
+                            {
+                                alienBullet2.setCenter(
+                                    alien.getCenter());
+
+                                bullet2Type =
+                                    static_cast<ShotType>(
+                                        rand() % 3);
+
+                                bullet2Active = true;
+                            }
+                            else if (!bullet3Active)
+                            {
+                                alienBullet3.setCenter(
+                                    alien.getCenter());
+
+                                bullet3Type =
+                                    static_cast<ShotType>(
+                                        rand() % 3);
+
+                                bullet3Active = true;
+                            }
 
                             break;
                         }
@@ -256,10 +748,7 @@ int main()
                 }
             }
 
-            if (bulletPos.y > 600)
-            {
-                alienBullet.setCenter(Vector2f(-100, -100));
-            }
+
 
             for (Alien& alien : aliens)
             {
@@ -431,7 +920,20 @@ int main()
                 window.draw(arrow);
             }
 
-            window.draw(alienBullet);
+            if (bullet1Active)
+            {
+                window.draw(alienBullet1);
+            }
+
+            if (bullet2Active)
+            {
+                window.draw(alienBullet2);
+            }
+
+            if (bullet3Active)
+            {
+                window.draw(alienBullet3);
+            }
 
             if (drawingArrow)
             {
@@ -441,17 +943,45 @@ int main()
                 }
             }
 
-            if (alienBullet.getGlobalBounds().intersects(
-                crossBow.getGlobalBounds()))
+            if (bullet1Active &&
+                alienBullet1.getGlobalBounds()
+                .intersects(
+                    crossBow.getGlobalBounds()))
             {
                 lives--;
 
-                cout << "Lives Remaining: "
-                    << lives
-                    << endl;
+                bullet2Active = false;
 
-                alienBullet.setCenter(Vector2f(400, 100));
+                alienBullet2.setCenter(
+                    Vector2f(-100, -100));
             }
+
+            if (bullet2Active &&
+                alienBullet2.getGlobalBounds()
+                .intersects(
+                    crossBow.getGlobalBounds()))
+            {
+                lives--;
+
+                bullet2Active = false;
+
+                alienBullet2.setCenter(
+                    Vector2f(-100, -100));
+            }
+
+            if (bullet3Active &&
+                alienBullet3.getGlobalBounds()
+                .intersects(
+                    crossBow.getGlobalBounds()))
+            {
+                lives--;
+
+                bullet3Active = false;
+
+                alienBullet3.setCenter(
+                    Vector2f(-100, -100));
+            }
+
 
             if (drawingArrow)
             {
@@ -477,9 +1007,21 @@ int main()
             }
             aliens.DoRemovals();
             
-            for (Alien& alien : aliens) {
+
+            for (Shield& shield : shields)
+            {
+                if (shield.alive)
+                {
+                    window.draw(
+                        shield.sprite);
+                }
+            }
+
+            for (Alien& alien : aliens)
+            {
                 window.draw(alien);
             }
+
             window.draw(crossBow);
             Text scoreText;
             scoreText.setString(to_string(score));
