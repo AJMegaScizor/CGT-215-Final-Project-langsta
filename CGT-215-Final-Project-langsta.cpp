@@ -168,6 +168,7 @@ int main()
     srand(time(nullptr));
     World world(Vector2f(0, 0));
     int score(0);
+    int highScore = 0;
     float alienDirection = 1.0f;
     float alienSpeed = 0.05f;
     bool gameOver = false;
@@ -181,12 +182,7 @@ int main()
     Sound popSound;
     popSound.setBuffer(popBuffer);
 
-    Music music;
-    if (!music.openFromFile("circus.ogg")) {
-        cout << "Failed to load circus.ogg ";
-        exit(6);
-    }
-    music.play();
+\
     // Creates Alien class
 
     PhysicsSprite& crossBow = *new PhysicsSprite();
@@ -212,6 +208,17 @@ int main()
     bool bullet2Active = false;
     bool bullet3Active = false;
 
+    Sprite ufo;
+
+    Texture ufoTex;
+
+    LoadTex(ufoTex, "images/ufo.png");
+
+    ufo.setTexture(ufoTex);
+
+    ufo.setPosition(
+        Vector2f(-80, 40));
+
     ShotType bullet1Type = Rolling;
     ShotType bullet2Type = Rolling;
     ShotType bullet3Type = Rolling;
@@ -228,6 +235,21 @@ int main()
     alienBullet3.setCenter(Vector2f(-100, -100));
 
     int alienShootTimer = 0;
+
+    bool ufoActive = false;
+
+    int ufoTimer = 0;
+
+    int ufoPoints = 300;
+
+
+    int possibleScores[4] =
+    {
+        50,
+        100,
+        150,
+        300
+    };
 
     float squiggleTimer = 0;
 
@@ -289,7 +311,7 @@ int main()
             Alien& alien = aliens.Create();
 
             float x = 80 + col * 45;
-            float y = 80 + row * 40;
+            float y = 160 + row * 35;
 
             alien.setCenter(Vector2f(x, y));
 
@@ -348,10 +370,52 @@ int main()
 
             alienShootTimer += deltaMS;
             //world.UpdatePhysics(deltaMS);
+
+            ufoTimer += deltaMS;
+
+            if (!ufoActive &&
+                ufoTimer > 10000)
+            {
+                ufoTimer = 0;
+
+                ufoActive = true;
+
+                ufoPoints =
+                    possibleScores[
+                        rand() % 4];
+
+                ufo.setPosition(
+                    Vector2f(-80, 40));
+            }
+
+
             if (!chargingShot)
             {
                 MoveCrossbow(crossBow, deltaMS);
             }
+
+            if (ufoActive)
+            {
+                cout << "UFO X = "
+                    << ufo.getPosition().x
+                    << " Y = "
+                    << ufo.getPosition().y
+                    << endl;
+                Vector2f pos =
+                    ufo.getPosition();
+
+                pos.x +=
+                    0.15f * deltaMS;
+
+                ufo.setPosition(pos);
+
+                if (pos.x > 850)
+                {
+                    ufoActive = false;
+                }
+            }
+
+
             if (drawingArrow)
             {
                 Vector2f arrowPos = arrow.getCenter();
@@ -370,11 +434,17 @@ int main()
             for (Shield& shield : shields)
             {
                 if (drawingArrow &&
+
                     shield.sprite.getGlobalBounds()
+
                     .intersects(
+
                         arrow.getGlobalBounds()) &&
+
                     IsShieldPixelSolid(
+
                         shield,
+
                         arrow.getCenter()))
                 {
                     cout << "Shield hit!" << endl;
@@ -393,11 +463,12 @@ int main()
                         shield,
                         localX,
                         localY,
-                        30);
+                        14);
 
                     drawingArrow = false;
                 }
             }
+
 
             if (drawingArrow &&
                 bullet1Active &&
@@ -474,16 +545,26 @@ int main()
                 alienBullet1.setCenter(
                     bulletPos);
 
+
                 for (Shield& shield : shields)
                 {
-                    if (drawingArrow &&
-                        shield.sprite.getGlobalBounds()
+                    if (bullet1Active &&
+
+                        shield.sprite
+
+                        .getGlobalBounds()
+
                         .intersects(
-                            arrow.getGlobalBounds()) &&
+
+                            alienBullet1
+
+                            .getGlobalBounds()) &&
+
                         IsShieldPixelSolid(
+
                             shield,
-                            arrow.getCenter()))
-                    {
+
+                            alienBullet1.getCenter()))
                     {
                         FloatRect shieldBounds =
                             shield.sprite.getGlobalBounds();
@@ -500,7 +581,7 @@ int main()
                             shield,
                             localX,
                             localY,
-                            20);
+                            14);
 
                         bullet1Active = false;
 
@@ -591,11 +672,11 @@ int main()
                         shield,
                         localX,
                         localY,
-                        20);
+                        14);
 
 
 
-                    bullet1Active = false;
+                    bullet2Active = false;
 
                     alienBullet2.setCenter(
                         Vector2f(-100, -100));
@@ -690,6 +771,8 @@ int main()
 
                 int aliensRemaining = 0;
 
+                
+
                 for (Alien& alien : aliens)
                 {
                     aliensRemaining++;
@@ -748,6 +831,18 @@ int main()
                 }
             }
 
+            if (drawingArrow &&
+                ufoActive &&
+                arrow.getGlobalBounds()
+                .intersects(
+                    ufo.getGlobalBounds()))
+            {
+                score += ufoPoints;
+
+                drawingArrow = false;
+
+                ufoActive = false;
+            }
 
 
             for (Alien& alien : aliens)
@@ -809,15 +904,15 @@ int main()
             }
 
             if (aliensRemaining > 40)
-                alienSpeed = 0.05f;
+                alienSpeed = 0.025f;
             else if (aliensRemaining > 25)
-                alienSpeed = 0.08f;
+                alienSpeed = 0.04f;
             else if (aliensRemaining > 10)
-                alienSpeed = 0.12f;
+                alienSpeed = 0.06f;
             else if (aliensRemaining > 3)
-                alienSpeed = 0.20f;
+                alienSpeed = 0.10f;
             else
-                alienSpeed = 0.35f;
+                alienSpeed = 0.18f;
             bool hitEdge = false;
             float minX = 10000;
             float maxX = 0;
@@ -837,13 +932,18 @@ int main()
                     maxX = pos.x;
             }
 
-            if (maxX >= 700 || minX <= 100)
+            cout << "minX=" << minX
+                << " maxX=" << maxX
+                << endl;
+
+            if (maxX >= 760 || minX <= 40)
             {
                 hitEdge = true;
             }
 
             if (hitEdge)
             {
+                cout << "EDGE HIT" << endl;
                 alienDirection *= -1;
 
                 for (Alien& alien : aliens)
@@ -913,9 +1013,19 @@ int main()
             }
 
 
+            if (score > highScore)
+            {
+                highScore = score;
+            }
 
 
             window.clear();
+
+            if (ufoActive)
+            {
+                window.draw(ufo);
+            }
+
             if (drawingArrow) {
                 window.draw(arrow);
             }
@@ -950,9 +1060,9 @@ int main()
             {
                 lives--;
 
-                bullet2Active = false;
+                bullet1Active = false;
 
-                alienBullet2.setCenter(
+                alienBullet1.setCenter(
                     Vector2f(-100, -100));
             }
 
@@ -1027,6 +1137,18 @@ int main()
             scoreText.setString(to_string(score));
             scoreText.setFont(fnt);
             window.draw(scoreText);
+
+            Text highScoreText;
+
+            highScoreText.setFont(fnt);
+
+            highScoreText.setString(
+                "HI: " + to_string(highScore));
+
+            highScoreText.setPosition(
+                300, 0);
+
+            window.draw(highScoreText);
 
             Text livesText;
 
