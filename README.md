@@ -21,9 +21,11 @@ This project used the balloonbuster code provided in class as a base and switche
 This Program aims to create a clone of Space Invaders in C++ using SFML and SFPhysics consisting of the following:
 
 5 rows of aliens with 11 columns
+
 The 1st top row of aliens awards 30 points
 The 2nd and 3rd rows award 20 points
 The 4th and 5th award 10 points
+
 For the respective rows mentioned, there are unique alien sprites for each, just like the original
 The player controls a cannon that shoots projectiles which destroy the aliens to gain the points.
 There is a UFO that appears every 5 seconds that starts from the left side of the screen and ends on the right side of the screen above the aliens.
