@@ -1,7 +1,5 @@
-// BalloonBuster.cpp : This file contains the 'main' function. Program execution begins and ends there.
-//
 
-// Final Project for CGT 215 recreates Space Invaders in C++ with a new charge shot feature
+// Final Project for CGT 215 recreates Space Invaders in C++ using SFML and SFPhysics with a new charge shot feature
 // Utilizes code from the BalloonBuster project provided in the class Brightspace
 
 #include <iostream>
@@ -9,6 +7,10 @@
 #include <SFPhysics.h>
 #include <vector>
 #include <SFML/Audio.hpp>
+#include <fstream> // for file writing allows the game to read/write for remembering the high score
+// The following weren't in the original balloonbuster code:
+// cmath added for math equations like the square root and distance formulas for the charge shot
+// ctime added for the random number generation for randomizing the project types and UFO point values and each game run time
 #include <cmath>
 #include <ctime>
 
@@ -18,36 +20,39 @@ using namespace sfp;
 
 const float KB_SPEED = 0.2;
 
+//Loads textures if it's not succesful prints the error message below originally from the balloonbuster code
 void LoadTex(Texture& tex, string filename) {
     if (!tex.loadFromFile(filename)) {
         cout << "Could not load " << filename << endl;
     }
 }
-
+// Controls player movement with the left and right arrow keys originally from the balloonbuster code
 void MoveCrossbow(PhysicsSprite& crossbow, int elapsedMS) {
     if (Keyboard::isKeyPressed(Keyboard::Right)) {
         Vector2f newPos(crossbow.getCenter());
         newPos.x = newPos.x + (KB_SPEED * elapsedMS);
         crossbow.setCenter(newPos);
     }
+    
     if (Keyboard::isKeyPressed(Keyboard::Left)) {
         Vector2f newPos(crossbow.getCenter());
         newPos.x = newPos.x - (KB_SPEED * elapsedMS);
         crossbow.setCenter(newPos);
     }
 }
-
+// Helps center text currently unused
 Vector2f GetTextSize(Text text) {
     FloatRect r = text.getGlobalBounds();
     return Vector2f(r.width, r.height);
 }
-
+// This class stores the values for the points for the different aliens
 class Alien : public PhysicsSprite {
 public:
     int points;
 
 };
-
+// Creates Shield class for the destrutible shields
+// tells the shields what they need to store
 class Shield
 {
 public:
@@ -60,20 +65,26 @@ public:
 
     bool alive = true;
 };
-
+// Enumeration represents the shottype selections
+// making it much easier to understand by using
+// names instead of numbers
 enum ShotType
 {
     Rolling,
     Plunger,
     Squiggly
 };
-
+// Destroys a circular group of pixels in the shield 
+// Receives which pixel the damage should occur and
+// it's radius
+// Updates the shield image to make the damage visible
 void DamageShield(
     Shield& shield,
     int hitX,
     int hitY,
     int radius)
-
+// checks the pixels surrounding the impact both horizontally
+// and vertically
 {
     for (int x = -radius;
         x <= radius;
@@ -82,18 +93,20 @@ void DamageShield(
         for (int y = -radius;
             y <= radius;
             y++)
-        {
+        { // Circle equation allowing the damage to be circular
             if (x * x + y * y <=
                 radius * radius)
             {
                 int px = hitX + x;
                 int py = hitY + y;
-
+                // creates a boundary to prevent reading
+                // outside the shield image
                 if (px >= 0 &&
                     py >= 0 &&
                     px < (int)shield.image.getSize().x &&
                     py < (int)shield.image.getSize().y)
                 {
+                    // destroys the pixel
                     shield.image.setPixel(
                         px,
                         py,
@@ -104,7 +117,8 @@ void DamageShield(
     }
 
 
-    
+    // updates the shield image to show the modified holes from
+    // player/enemy bullets
     shield.texture.update(
     shield.image);
 
@@ -130,11 +144,13 @@ void DamageShield(
    // {
         //shield.alive = false;
    // }
-
+// applies edited texture after destruction
     shield.sprite.setTexture(
         shield.texture);
 }
-
+// Checks if the pixels in the shield are still present or not
+// Allows player and enemy bullets to actual pass through
+// instead of just creating visual damage from DamageShield
 bool IsShieldPixelSolid(
     Shield& shield,
     Vector2f worldPos)
@@ -163,17 +179,35 @@ bool IsShieldPixelSolid(
 
 int main()
 {
-
-    RenderWindow window(VideoMode(800, 600), "Balloon Buster");
+    // Creates game window and resolution and title
+    RenderWindow window(VideoMode(800, 600), "Space Invaders");
+    // Initializes random seeding which prevents
+    // the same sequences each time at startup
+    // used for randomizing bullet selection and ufo points
     srand(time(nullptr));
+    // creates physics world with no gravity
     World world(Vector2f(0, 0));
+    // tracks score and high score
     int score(0);
     int highScore = 0;
-    float alienDirection = 1.0f;
-    float alienSpeed = 0.05f;
-    bool gameOver = false;
+    //loads the saved highscore into game on start
+    ifstream inFile("highscore.txt");
 
+    if (inFile)
+    {
+        inFile >> highScore;
+    }
+
+    // controls the direction the aliens move 1.0f for right -1.0f for left
+    float alienDirection = 1.0f;
+    // controls the alien's speed
+    float alienSpeed = 0.05f;
+    // tracks if game is over or not
+    bool gameOver = false;
+    // tracks lives
     int lives = 3;
+
+    // Unused sets up sound for balloons popping replace with space invaders sfx later
     SoundBuffer popBuffer;
     if (!popBuffer.loadFromFile("balloonpop.ogg")) {
         cout << "coul not load balloonpop.ogg" << endl;
@@ -183,8 +217,12 @@ int main()
     popSound.setBuffer(popBuffer);
 
 \
-    // Creates Alien class
-
+    // Sets up the Cannon in game reuses balloon buster code
+    // so it's referred to as crossBow
+    // May change this for name parity but it works fine for now
+    // Both of them use PhysicsSprite as leftover from
+    // balloon buster may change to Sprite to make them more
+    // cohesive with the rest of the game sprites
     PhysicsSprite& crossBow = *new PhysicsSprite();
     Texture cbowTex;
     LoadTex(cbowTex, "images/crossbow.png");
@@ -192,57 +230,64 @@ int main()
     Vector2f sz = crossBow.getSize();
     crossBow.setCenter(Vector2f(400,
         600 - (sz.y / 2)));
-
+    // Sets up the bullets for the cannon reuses balloon buster
+    // code like the crossbow may rename it
     PhysicsSprite arrow;
     Texture arrowTex;
     LoadTex(arrowTex, "images/arrow.png");
     arrow.setTexture(arrowTex);
     bool drawingArrow(false);
+    // Sets up charge shot status and timing
+    // tracks if SHIFT is held or not
     bool chargingShot = false;
     int chargeTime = 0;
     bool chargedShot = false;
+    // Represents the three different projectiles that can be on 
+    // screen at the same time just like the original game
     PhysicsSprite alienBullet1;
     PhysicsSprite alienBullet2;
     PhysicsSprite alienBullet3;
+    // tracks if each bullet exists
     bool bullet1Active = false;
     bool bullet2Active = false;
     bool bullet3Active = false;
-
+    // Sets up the ufo similar to the Cannon and Bullets
     Sprite ufo;
-
     Texture ufoTex;
-
     LoadTex(ufoTex, "images/ufo.png");
-
     ufo.setTexture(ufoTex);
-
     ufo.setPosition(
         Vector2f(-80, 40));
-
+    // stores which shot type a bullet is using
+    // each defaults to the rolling shot
     ShotType bullet1Type = Rolling;
     ShotType bullet2Type = Rolling;
     ShotType bullet3Type = Rolling;
+    // stores images for the three shot types
     Texture rollingTex;
     Texture plungerTex;
     Texture squiggleTex;
-
+    // loads the shot type visuals from images
     LoadTex(rollingTex, "images/rolling.png");
     LoadTex(plungerTex, "images/plunger.png");
     LoadTex(squiggleTex, "images/squiggle.png");
-
+    // Hides the bullets off screen
     alienBullet1.setCenter(Vector2f(-100, -100));
     alienBullet2.setCenter(Vector2f(-100, -100));
     alienBullet3.setCenter(Vector2f(-100, -100));
-
+    // time since alien last fired
     int alienShootTimer = 0;
-
+    // is the UFO on screen or not
     bool ufoActive = false;
-
+    // measures the time til next UFO appearance
     int ufoTimer = 0;
-
+    // stores how many points UFO is worth
+    // initially is 300 but changes when a UFO has spawned
     int ufoPoints = 300;
 
-
+    // the table of possible ufo scores the randomization pulls from
+    // simplifies the logic the original game had based on 
+    // bullets shot into closer to true randomization
     int possibleScores[4] =
     {
         50,
@@ -250,9 +295,9 @@ int main()
         150,
         300
     };
-
-    float squiggleTimer = 0;
-
+    // stores horizontal fire point
+    // important allows the player shots to travel upward
+    // instead of following the player cannon/crossbow
     float shotX = 0;
     //PhysicsRectangle top;
     //top.setSize(Vector2f(800, 10));
@@ -280,10 +325,11 @@ int main()
     Texture alienTex1;
     Texture alienTex2;
     Texture alienTex3;
+    // Loads images for textures of aliens
     LoadTex(alienTex1, "images/alien1.png");
     LoadTex(alienTex2, "images/alien2.png");
     LoadTex(alienTex3, "images/alien3.png");
-
+    // Creates the 4 shields and loads and creates textures and images
     for (int i = 0; i < 4; i++)
     {
         shields[i].image.loadFromFile(
@@ -291,6 +337,8 @@ int main()
 
         shields[i].texture.loadFromImage(
             shields[i].image);
+        // testing: for checking the size of the images
+        // for the shields
         cout
             << shields[i].image.getSize().x
             << " x "
@@ -304,7 +352,18 @@ int main()
             450);
     }
 
-// Sets the alien r
+// This section creates the aliens formation modifying numbers
+// next to "row <" and "col <" allows them to be modified
+// Because of how the aliens horizontal movement works there
+// is an upper limit to how many can be in a column
+// and the rows are limited due to higher numbers causing an
+// immediate hit detection at the bottom screenleading to a game over
+// Row 1 : 30 Points
+// Row 2-3 : 20 Points
+// Row 4-5 : 10 Points
+// These point requirement can be freely modified by changing
+// alien.points and what rows feature what alien can be modified
+// by changing the if condition
     for (int row = 0; row < 5; row++) {
         for (int col = 0; col < 11; col++)
         {
@@ -341,7 +400,7 @@ int main()
 
 
    
-
+// Error pop-up for if the font fails to load
     Font fnt;
     if (!fnt.loadFromFile("arial.ttf")) {
         cout << "Could not load font." << endl;
@@ -351,9 +410,13 @@ int main()
     Time lastTime(clock.getElapsedTime());
     Time currentTime(lastTime);
 
+// Main game loop skeleton is similar to Balloon Buster
+// This section handles:
+// Player Input, UFO Movement, Updating Projectiles, Shield Collision
+// Alien Movement,Conditions for Win/loss, and Rendering
     while (window.isOpen()) {
         Event event;
-
+        // checks if window is closed
         while (window.pollEvent(event))
         {
             if (event.type == Event::Closed)
@@ -361,34 +424,38 @@ int main()
                 window.close();
             }
         }
+        // calculates how much time has passed
         currentTime = clock.getElapsedTime();
         Time deltaTime = currentTime - lastTime;
         long deltaMS = deltaTime.asMilliseconds();
         if (deltaMS > 9) {
 
             lastTime = currentTime;
-
+            // alien shoottimer used for calculating
+            // how long since last alien shot
             alienShootTimer += deltaMS;
             //world.UpdatePhysics(deltaMS);
-
+            // works similar to alienShootTimer but for UFO
             ufoTimer += deltaMS;
-
+            // Spawns the Bonus UFO after a certain number of
+            // seconds have elasped
             if (!ufoActive &&
-                ufoTimer > 10000)
+                ufoTimer > 10000) // How long it takes to appear can be modified here
+
             {
                 ufoTimer = 0;
 
                 ufoActive = true;
-
+                // randomly awards points based off prior bonus points table
                 ufoPoints =
                     possibleScores[
                         rand() % 4];
-
+                // where the ufo starts when it spawns
                 ufo.setPosition(
                     Vector2f(-80, 40));
             }
 
-
+            // prevents movement when charging shot
             if (!chargingShot)
             {
                 MoveCrossbow(crossBow, deltaMS);
@@ -396,6 +463,7 @@ int main()
 
             if (ufoActive)
             {
+                // testing UFO position for debugging
                 cout << "UFO X = "
                     << ufo.getPosition().x
                     << " Y = "
@@ -403,34 +471,37 @@ int main()
                     << endl;
                 Vector2f pos =
                     ufo.getPosition();
+                // moves ufo right across the screen and a certain
+                // speed
 
                 pos.x +=
                     0.15f * deltaMS;
 
                 ufo.setPosition(pos);
-
+                // if past a certain distance the ufo is no longer
+                // active
                 if (pos.x > 850)
                 {
                     ufoActive = false;
                 }
             }
 
-
+            // player projectile system
             if (drawingArrow)
             {
                 Vector2f arrowPos = arrow.getCenter();
-
-                arrowPos.x = shotX;
-                arrowPos.y -= 0.6f * deltaMS;
-
+                
+                arrowPos.x = shotX; // keeps shot straight
+                arrowPos.y -= 0.6f * deltaMS; // moves shot upward
+                
                 arrow.setCenter(arrowPos);
-
+                // removes 
                 if (arrowPos.y < 0)
                 {
                     drawingArrow = false;
                 }
             }
-
+            // Allows Player Projectiles to hit the shield's pixels
             for (Shield& shield : shields)
             {
                 if (drawingArrow &&
@@ -441,12 +512,13 @@ int main()
 
                         arrow.getGlobalBounds()) &&
 
-                    IsShieldPixelSolid(
+                    IsShieldPixelSolid( // verifies if pixels remain
 
                         shield,
 
                         arrow.getCenter()))
                 {
+                    //  for debugging shield hits
                     cout << "Shield hit!" << endl;
                     FloatRect shieldBounds =
                         shield.sprite.getGlobalBounds();
@@ -458,18 +530,19 @@ int main()
                     int localY =
                         (int)(arrow.getCenter().y -
                             shieldBounds.top);
-
+                    // creates holes determines radius
                     DamageShield(
                         shield,
                         localX,
                         localY,
                         14);
-
+                    // destroys bullet on impact
                     drawingArrow = false;
                 }
             }
 
-
+            // checks if player bullet and alien bullet
+            // intersects and destroys both
             if (drawingArrow &&
                 bullet1Active &&
                 arrow.getGlobalBounds().intersects(
@@ -509,14 +582,19 @@ int main()
                     Vector2f(-100, -100));
             }
            
-
-            // Bullet 1
+            // Alien Projecticle System for all 3 possible bullets they all follow the same
+            // patterns
+            // They determine the shot type Rolling,Plunger, Squiggly
+            // Assigns the textures
+ 
+            // Bullet 1 Projectile System (again pattern applies to all 3
 
             if (bullet1Active)
             {
                 Vector2f bulletPos =
                     alienBullet1.getCenter();
-
+                // if specific bullet type use a specific speed
+                // and texture
                 if (bullet1Type == Rolling)
                 {
                     alienBullet1.setTexture(
@@ -545,7 +623,7 @@ int main()
                 alienBullet1.setCenter(
                     bulletPos);
 
-
+                // handles the shield collision
                 for (Shield& shield : shields)
                 {
                     if (bullet1Active &&
@@ -582,7 +660,7 @@ int main()
                             localX,
                             localY,
                             14);
-
+                        // once off screen remove
                         bullet1Active = false;
 
                         alienBullet1.setCenter(
@@ -592,16 +670,10 @@ int main()
 
 
 
-                if (bulletPos.y > 600)
-                {
-                    bullet1Active = false;
 
-                    alienBullet1.setCenter(
-                        Vector2f(-100, -100));
-                }
             }
 
-            // Bullet 2
+            // Bullet 2 Projectile System
 
             if (bullet2Active)
             {
@@ -682,7 +754,7 @@ int main()
                         Vector2f(-100, -100));
                 }
             }
-            // Bullet 3
+            // Bullet 3 Projectile System
 
             if (bullet3Active)
             {
@@ -764,7 +836,7 @@ int main()
                 }
             }
 
-
+            // Every set time (750ms) count the aliens remaining
             if (alienShootTimer > 750)
             {
                 alienShootTimer = 0;
@@ -777,14 +849,15 @@ int main()
                 {
                     aliensRemaining++;
                 }
-
+                // prevents alien shots from occuring if no more aliens are left on screen
                 if (aliensRemaining > 0)
                 {
                     int randomAlien =
-                        rand() % aliensRemaining;
+                        rand() % aliensRemaining; 
 
                     int currentIndex = 0;
-
+                    // picks random alien and shoots a random 
+                    // shot type to shoot from it
                     for (Alien& alien : aliens)
                     {
                         if (currentIndex == randomAlien)
@@ -830,7 +903,9 @@ int main()
                     }
                 }
             }
-
+            // When a player shot intersects the UFO
+            // Awards player a random number of bonus points
+            // removes ufo from game world
             if (drawingArrow &&
                 ufoActive &&
                 arrow.getGlobalBounds()
@@ -847,22 +922,30 @@ int main()
 
             for (Alien& alien : aliens)
             {
+                // checks if player bullets have hit an enemy
                 if (drawingArrow &&
                     alien.getGlobalBounds().intersects(
                         arrow.getGlobalBounds()))
                 {
+                    // if the shot is not a charge shot
+                    // award points and queue a remove for DoRemovals
                     if (!chargedShot)
                     {
                         score += alien.points;
 
                         aliens.QueueRemove(alien);
                     }
+                    // the chargeshot logic
                     else
                     {
+                        // saves where the charge shot impacted
                         Vector2f impactPos = alien.getCenter();
-
+                        
+                        // creates an empty container
+                        // for the aliens that will be removed
                         vector<Alien*> aliensToRemove;
-
+                        // loops through the aliens calculating
+                        // horizontal and vertical distance
                         for (Alien& aoeAlien : aliens)
                         {
                             float dx =
@@ -874,13 +957,16 @@ int main()
                                 impactPos.y;
 
                             float distance =
-                                sqrt(dx * dx + dy * dy);
-
+                                sqrt(dx * dx + dy * dy); // distance formula
+                            // an alien within a 70 pixle distance is destroyed
+                            // by the area of effect damage
                             if (distance <= 70)
                             {
-                                aliensToRemove.push_back(&aoeAlien);
+                                aliensToRemove.push_back(&aoeAlien); // add aliens to be removed
                             }
                         }
+                        // loops through all those aliens removed
+                        // and awards the respective score of each
 
                         for (Alien* deadAlien : aliensToRemove)
                         {
@@ -889,20 +975,23 @@ int main()
                             aliens.QueueRemove(*deadAlien);
                         }
                     }
+                    // resets charge shot and removes arrow from gamespace
                     chargedShot = false;
                     drawingArrow = false;
-
+                    // exits loop
                     break;
                 }
             }
-            // Changes the speed of the Aliens movement related to how many are left like the original game
+            // sets up remaining aliens integer
             int aliensRemaining = 0;
-
+            // counts how many aliens are still remaining
             for (Alien& alien : aliens)
             {
                 aliensRemaining++;
             }
-
+            // controls alien speeds based on how many are left
+            // the point it which each speed occurs and the speeds
+            // can be freely modified
             if (aliensRemaining > 40)
                 alienSpeed = 0.025f;
             else if (aliensRemaining > 25)
@@ -913,10 +1002,15 @@ int main()
                 alienSpeed = 0.10f;
             else
                 alienSpeed = 0.18f;
+            // values determine if the formation of aliens
+            // has hit the screen
             bool hitEdge = false;
+            // these values can be updated if necessary
             float minX = 10000;
             float maxX = 0;
-
+            // moves all aliens left to right and vice versa
+            // after hitting an edge
+ 
             for (Alien& alien : aliens)
             {
                 Vector2f pos = alien.getCenter();
@@ -931,21 +1025,24 @@ int main()
                 if (pos.x > maxX)
                     maxX = pos.x;
             }
-
+            // for debugging
             cout << "minX=" << minX
                 << " maxX=" << maxX
                 << endl;
-
+            // if the formation is at those two X points (right and left edge)
+            // hitEdge becomes true
             if (maxX >= 760 || minX <= 40)
             {
                 hitEdge = true;
             }
-
+            
             if (hitEdge)
             {
+                // edge hitting debugging
                 cout << "EDGE HIT" << endl;
+                // reverses the direction the aliens go
                 alienDirection *= -1;
-
+                // drops the formation down on the y-axis
                 for (Alien& alien : aliens)
                 {
                     Vector2f pos = alien.getCenter();
@@ -957,27 +1054,33 @@ int main()
                     alien.setCenter(pos);
                 }
             }
-
+            // checksif the aliens reach the player 
+            // to set a gameOver to true
             for (Alien& alien : aliens)
             {
+                // if the aliens reach that place (30 points before player) the y-axis the game is over
                 if (alien.getCenter().y >= crossBow.getCenter().y - 30)
                 {
                     gameOver = true;
-                    break;
+                    break; 
                 }
             }
+
+            // prints game over in console
+            // and closes the window if the game is over
             if (gameOver)
             {
                 cout << "GAME OVER" << endl;
                 window.close();
             }
-
+            // if lives equal 0 the same game over condition plays
             if (lives <= 0)
             {
                 cout << "GAME OVER" << endl;
                 window.close();
             }
-
+            // if the player presses space create a bullet at a certain
+            // place above the player
             if (Keyboard::isKeyPressed(Keyboard::Space) &&
                 !drawingArrow)
             {
@@ -991,36 +1094,48 @@ int main()
 
                 drawingArrow = true;
 
-                // Stage 3
+                // checks if the shot was held for the desired 
+                // amount of time if true the next shot is a 
+                // charged shot
                 chargedShot = (chargeTime >= 2000);
 
 
                 cout << "Charged Shot = "
                     << chargedShot
                     << endl;
-
+                // resets recharge time
                 chargeTime = 0;
             }
-            // Testing Charge Shot
+            // If SHIFT is held 
             if (Keyboard::isKeyPressed(Keyboard::LShift))
             {
-                chargingShot = true;
-                chargeTime += deltaMS;
+
+                chargingShot = true; // charging shot status is true
+                chargeTime += deltaMS; // adds elapsed time to charge time
             }
+            // if shift is released by the player
             else
             {
                 chargingShot = false;
             }
 
-
+            // updates highscore if it score exceeds highscore and writes the highscore
+            // to a txt document so it saves the highscore the highscore for the next
+            // time the player plays
             if (score > highScore)
             {
                 highScore = score;
+
+                ofstream outFile(
+                    "highscore.txt");
+
+                outFile << highScore;
             }
 
-
+            // clears previous before next
             window.clear();
 
+            // these all draw the images on screen if they are active
             if (ufoActive)
             {
                 window.draw(ufo);
@@ -1044,7 +1159,7 @@ int main()
             {
                 window.draw(alienBullet3);
             }
-
+            // if arrow of screen remove it
             if (drawingArrow)
             {
                 if (arrow.getCenter().y < 0)
@@ -1052,7 +1167,10 @@ int main()
                     drawingArrow = false;
                 }
             }
-
+            // theese bullet#active check if the alien bullets
+            // hit the player cannon if they have it removes 1
+            // life from the life counter
+         
             if (bullet1Active &&
                 alienBullet1.getGlobalBounds()
                 .intersects(
@@ -1100,6 +1218,7 @@ int main()
                     drawingArrow = false;
                 }
             }
+            // displays in text if the player is "charging" 
             if (chargingShot)
             {
                 Text chargeText;
@@ -1109,15 +1228,18 @@ int main()
                 if (chargeTime < 2000)
                     chargeText.setString("Charging...");
                 else
+                    // once chargetime has been reached the text now
+                    // displays that it is charged!
                     chargeText.setString("CHARGED!");
 
                 chargeText.setPosition(300, 550);
 
                 window.draw(chargeText);
             }
+            // removes the destroyed aliens queued with QueueRemove
             aliens.DoRemovals();
             
-
+            // Draws the living shields
             for (Shield& shield : shields)
             {
                 if (shield.alive)
@@ -1126,12 +1248,12 @@ int main()
                         shield.sprite);
                 }
             }
-
+            // draws the aliens that are alive
             for (Alien& alien : aliens)
             {
                 window.draw(alien);
             }
-
+            // draws the player, score, high score, and lives
             window.draw(crossBow);
             Text scoreText;
             scoreText.setString(to_string(score));
